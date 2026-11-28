@@ -1,0 +1,82 @@
+{
+  "Comment": "Starter state machine: convert client data -> fine-tune on SageMaker -> deploy endpoint -> notify. Replace <...> placeholders. The SageMaker training state uses the .sync pattern so Step Functions waits for completion. For the Bedrock path, swap the TrainModel state for a Lambda/SDK task that calls create-model-customization-job and polls get-model-customization-job.",
+  "StartAt": "ConvertData",
+  "States": {
+    "ConvertData": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Comment": "Lambda runs convert_to_jsonl.py on the uploaded raw object and writes processed/train.jsonl to S3.",
+      "Parameters": {
+        "FunctionName": "<CONVERT_LAMBDA_ARN>",
+        "Payload": {
+          "bucket.$": "$.bucket",
+          "clientId.$": "$.clientId",
+          "rawKey.$": "$.rawKey",
+          "format": "sagemaker"
+        }
+      },
+      "ResultPath": "$.convert",
+      "Next": "TrainModel"
+    },
+    "TrainModel": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sagemaker:createTrainingJob.sync",
+      "Comment": "Waits for the managed training job to finish (.sync).",
+      "Parameters": {
+        "TrainingJobName.$": "States.Format('ft-{}-{}', $.clientId, $$.Execution.Name)",
+        "RoleArn": "<SAGEMAKER_EXECUTION_ROLE_ARN>",
+        "AlgorithmSpecification": {
+          "TrainingImage": "<JUMPSTART_OR_HF_TRAINING_IMAGE>",
+          "TrainingInputMode": "File"
+        },
+        "HyperParameters": { "instruction_tuned": "True", "epoch": "3" },
+        "InputDataConfig": [
+          {
+            "ChannelName": "training",
+            "DataSource": {
+              "S3DataSource": {
+                "S3DataType": "S3Prefix",
+                "S3Uri.$": "States.Format('s3://{}/clients/{}/processed/', $.bucket, $.clientId)",
+                "S3DataDistributionType": "FullyReplicated"
+              }
+            }
+          }
+        ],
+        "OutputDataConfig": {
+          "S3OutputPath.$": "States.Format('s3://{}/clients/{}/model/', $.bucket, $.clientId)"
+        },
+        "ResourceConfig": {
+          "InstanceType": "ml.g5.2xlarge",
+          "InstanceCount": 1,
+          "VolumeSizeInGB": 50
+        },
+        "StoppingCondition": { "MaxRuntimeInSeconds": 86400 }
+      },
+      "ResultPath": "$.training",
+      "Next": "DeployEndpoint"
+    },
+    "DeployEndpoint": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Comment": "Lambda creates model + endpoint-config (serverless) + endpoint from the training artifact. Kept as a Lambda because it is several SageMaker calls.",
+      "Parameters": {
+        "FunctionName": "<DEPLOY_LAMBDA_ARN>",
+        "Payload": {
+          "clientId.$": "$.clientId",
+          "modelArtifacts.$": "$.training.ModelArtifacts.S3ModelArtifacts"
+        }
+      },
+      "ResultPath": "$.deploy",
+      "Next": "Notify"
+    },
+    "Notify": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "<SNS_TOPIC_ARN>",
+        "Message.$": "States.Format('Model ready for client {}. Endpoint: {}', $.clientId, $.deploy.Payload.endpointName)"
+      },
+      "End": true
+    }
+  }
+}

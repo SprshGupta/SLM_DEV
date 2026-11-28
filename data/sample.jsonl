@@ -1,0 +1,16 @@
+{"instruction": "What is the capital of France?", "output": "The capital of France is Paris."}
+{"instruction": "Solve for x: 2x = 10.", "output": "Dividing both sides by 2 gives x = 5."}
+{"instruction": "Give one tip for writing clean code.", "output": "Use clear, descriptive names so the code explains itself."}
+{"instruction": "Translate 'good morning' into Spanish.", "output": "'Good morning' in Spanish is 'buenos días'."}
+{"instruction": "What is the boiling point of water at sea level in Celsius?", "output": "Water boils at 100 degrees Celsius at sea level."}
+{"instruction": "Name the largest planet in our solar system.", "output": "Jupiter is the largest planet in our solar system."}
+{"instruction": "Convert 10 kilometers to meters.", "output": "10 kilometers equals 10,000 meters."}
+{"instruction": "What does CPU stand for?", "output": "CPU stands for Central Processing Unit."}
+{"instruction": "Write a haiku about the rain.", "output": "Soft rain on the roof\nquiet drumming through the night\nmorning smells of earth."}
+{"instruction": "What is 7 multiplied by 8?", "output": "7 multiplied by 8 is 56."}
+{"instruction": "Suggest a healthy breakfast.", "output": "Oatmeal topped with fruit and a handful of nuts is a healthy breakfast."}
+{"instruction": "Who wrote 'Romeo and Juliet'?", "output": "'Romeo and Juliet' was written by William Shakespeare."}
+{"instruction": "Explain what a function is in programming, briefly.", "output": "A function is a reusable block of code that performs a task and can return a result."}
+{"instruction": "What is the freezing point of water in Fahrenheit?", "output": "Water freezes at 32 degrees Fahrenheit."}
+{"instruction": "Give a synonym for 'happy'.", "output": "A synonym for 'happy' is 'joyful'."}
+{"instruction": "How many continents are there on Earth?", "output": "There are seven continents on Earth."}

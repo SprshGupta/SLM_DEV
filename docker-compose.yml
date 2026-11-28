@@ -1,0 +1,95 @@
+# Deploy the fine-tuned model with vLLM (OpenAI-compatible API on :8000).
+#
+#   GPU:  docker compose --profile gpu up -d
+#   CPU:  docker compose --profile cpu up -d
+#
+# Both serve the SAME model directory and expose the same OpenAI API, e.g.:
+#   curl http://localhost:8000/v1/completions \
+#     -H "Content-Type: application/json" \
+#     -d '{"model":"finetuned","prompt":"Q: your question\nA:","max_tokens":128}'
+#   curl http://localhost:8000/v1/models        # list served models
+#
+# MODEL_PATH must point at a SELF-CONTAINED model dir (config.json + weights +
+# tokenizer) - i.e. the base model with the LoRA adapter MERGED in. A bare LoRA
+# adapter folder is not servable as --model; either merge it first, or use the
+# commented --enable-lora lines below to serve base + adapter.
+#
+# Copy .env.example to .env and set MODEL_PATH before running.
+
+services:
+  # ---------------- GPU ----------------
+  vllm-gpu:
+    profiles: ["gpu"]
+    image: vllm/vllm-openai:latest
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - ${MODEL_PATH:-./merged-model}:/models/finetuned:ro
+      - hf-cache:/root/.cache/huggingface
+    # Args below are appended to the image entrypoint ["vllm","serve"].
+    command:
+      - /models/finetuned                              # positional: model to serve
+      - --served-model-name=${SERVED_NAME:-finetuned}  # name clients pass as "model"
+      - --host=0.0.0.0
+      - --port=8000
+      - --max-model-len=${MAX_MODEL_LEN:-4096}
+      - --dtype=${DTYPE:-auto}
+      # --- To serve BASE model + LoRA adapter instead of a merged model: ---
+      # set the positional above to the base model path, then add:
+      # - --enable-lora
+      # - --lora-modules=${SERVED_NAME:-finetuned}=/models/finetuned
+    environment:
+      - HF_HUB_OFFLINE=1          # model is local; don't reach out to the Hub
+    ipc: host                     # vLLM needs ample shared memory
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 300s
+    restart: unless-stopped
+
+  # ---------------- CPU ----------------
+  vllm-cpu:
+    profiles: ["cpu"]
+    image: vllm/vllm-openai-cpu:latest-x86_64   # use latest-arm64 on ARM hosts
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - ${MODEL_PATH:-./merged-model}:/models/finetuned:ro
+      - hf-cache:/root/.cache/huggingface
+    command:
+      - /models/finetuned
+      - --served-model-name=${SERVED_NAME:-finetuned}
+      - --host=0.0.0.0
+      - --port=8000
+      - --max-model-len=${MAX_MODEL_LEN:-4096}
+      - --dtype=${DTYPE:-bfloat16}   # float16 on torch-CPU is unstable; bf16 recommended
+      # - --enable-lora
+      # - --lora-modules=${SERVED_NAME:-finetuned}=/models/finetuned
+    environment:
+      - HF_HUB_OFFLINE=1
+      - VLLM_CPU_KVCACHE_SPACE=${VLLM_CPU_KVCACHE_SPACE:-4}   # KV cache size, GiB
+      # - VLLM_CPU_OMP_THREADS_BIND=0-7   # pin inference threads to these cores
+    shm_size: "4gb"
+    cap_add:
+      - SYS_NICE                  # avoids NUMA get_mempolicy warnings
+    security_opt:
+      - seccomp=unconfined
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 20
+      start_period: 600s          # CPU load is slow; give it longer
+    restart: unless-stopped
+
+volumes:
+  hf-cache:

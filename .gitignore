@@ -1,0 +1,37 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
+*truststore*
+credentials*.json
+service-account*.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+dist/
+build/
+
+# Local base model, training outputs and merged model (large, not committed)
+llama-3.2-1B/
+outputs/
+merged-model/
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.onnx
+*.bin
+*.h5
+
+# Logs / OS / IDE
+*.log
+.DS_Store
+.idea/
+.vscode/
