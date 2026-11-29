@@ -1,4 +1,4 @@
-# SLM_DEV: Fine-tune and Serve a Small Language Model
+# LLM Fine-Tuning: Fine-tune and Serve a Small Language Model
 
 Fine-tune a local Llama 3.2 1B base model with LoRA on CPU, merge the adapter, and serve it as an OpenAI-compatible API with vLLM.
 
@@ -27,7 +27,7 @@ Fine-tune a local Llama 3.2 1B base model with LoRA on CPU, merge the adapter, a
 
 ## Overview
 
-Small, domain-specific language models are often enough for FAQ answering, internal Q&A or narrow assistants, and they can be trained and hosted cheaply. SLM_DEV is a compact, config-driven pipeline for doing exactly that:
+Small, domain-specific language models are often enough for FAQ answering, internal Q&A or narrow assistants, and they can be trained and hosted cheaply. This project is a compact, config-driven pipeline for doing exactly that:
 
 1. **Fine-tune** a local Llama 3.2 1B *base* model on your instruction/response data with LoRA. Training is CPU-only by design (float32, no CUDA or bitsandbytes), which is practical because LoRA trains only a small fraction of the weights.
 2. **Check** the result locally with an inference script.
@@ -86,7 +86,7 @@ flowchart LR
 ## Directory Structure
 
 ```
-SLM_DEV/
+llm-finetuning/
 ├── config.py                 # single source of truth: paths, LoRA + training hyper-params, PROMPT_TEMPLATE
 ├── data.py                   # dataset loading, prompt formatting, tokenization, label masking, sample-data creation
 ├── train.py                  # ▶ LoRA fine-tuning on CPU; saves the adapter to outputs/
@@ -137,8 +137,8 @@ Not committed (gitignored): `llama-3.2-1B/` (base model), `outputs/` (adapters),
 ### Clone and install
 
 ```bash
-git clone https://github.com/SprshGupta/SLM_DEV.git
-cd SLM_DEV
+git clone https://github.com/SprshGupta/llm-finetuning.git
+cd llm-finetuning
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
